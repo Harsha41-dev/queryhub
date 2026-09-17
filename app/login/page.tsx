@@ -17,7 +17,10 @@ export default function LoginPage() {
       description="Sign in to continue learning and sharing what you know."
     >
       <Suspense>
-        <LoginForm googleEnabled={Boolean(env.GOOGLE_CLIENT_ID)} />
+        <LoginForm
+          recoveryEnabled={env.EMAIL_PROVIDER !== "disabled"}
+          googleEnabled={Boolean(env.GOOGLE_CLIENT_ID)}
+        />
       </Suspense>
     </AuthShell>
   );

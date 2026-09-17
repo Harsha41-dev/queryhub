@@ -1,3 +1,5 @@
+import { env } from "@/lib/env";
+import Link from "next/link";
 // request a password reset email
 
 import type { Metadata } from "next";
@@ -9,6 +11,15 @@ export const metadata: Metadata = {
   robots: { index: false, follow: false },
 };
 export default function ForgotPasswordPage() {
+  if (env.EMAIL_PROVIDER === "disabled")
+    return (
+      <AuthShell
+        title="Password recovery unavailable"
+        description="Email delivery is disabled on this site."
+      >
+        <Link href="/login">Back to sign in</Link>
+      </AuthShell>
+    );
   return (
     <AuthShell
       title="Reset your password"

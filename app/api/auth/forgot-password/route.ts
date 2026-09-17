@@ -1,7 +1,8 @@
+import { env } from "@/lib/env";
 import { NextResponse } from "next/server";
 import { z } from "zod";
 import { requestPasswordReset } from "@/lib/email/tokens";
-import { actionSuccess } from "@/lib/errors";
+import { actionError, actionSuccess } from "@/lib/errors";
 import { captureException } from "@/lib/monitoring";
 import {
   checkRateLimit,
@@ -15,6 +16,11 @@ const response = actionSuccess({
 });
 
 export async function POST(request: Request) {
+  if (env.EMAIL_PROVIDER === "disabled")
+    return NextResponse.json(
+      actionError("EMAIL_DISABLED", "Email delivery is disabled on this site."),
+      { status: 503 },
+    );
   const limit = await checkRateLimit(
     `forgot:${clientRateLimitKey(request)}`,
     4,

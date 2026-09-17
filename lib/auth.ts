@@ -62,9 +62,18 @@ export const authOptions: NextAuthOptions = {
   session: { strategy: "jwt", maxAge: 30 * 24 * 60 * 60 },
   pages: { signIn: "/login", error: "/login" },
   callbacks: {
-    async signIn({ user, account }) {
+    async signIn({ user, account, profile }) {
       if (account?.provider !== "google") return true;
-      if (!user.email) return false;
+      // An email address alone is insufficient to link a Google identity.
+      if (
+        !user.email ||
+        !profile ||
+        !("email_verified" in profile) ||
+        profile.email_verified !== true ||
+        profile.email !== user.email ||
+        profile.sub !== account.providerAccountId
+      )
+        return false;
 
       const linked = await prisma.account.findUnique({
         where: {

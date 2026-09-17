@@ -10,8 +10,32 @@ export type EmailMessage = {
   html: string;
 };
 
-// send email via Resend in prod, or just log it locally
+// send email via Brevo or Resend in prod, or just log it locally
 export async function sendEmail(message: EmailMessage) {
+  if (env.EMAIL_PROVIDER === "disabled") return;
+  if (env.EMAIL_PROVIDER === "brevo") {
+    // Reset links and recipient details must stay out of error logs.
+    const response = await fetch("https://api.brevo.com/v3/smtp/email", {
+      method: "POST",
+      headers: {
+        "api-key": env.BREVO_API_KEY!,
+        "content-type": "application/json",
+        accept: "application/json",
+      },
+      body: JSON.stringify({
+        sender: { name: "QueryHub", email: env.EMAIL_FROM },
+        to: [{ email: message.to }],
+        replyTo: env.EMAIL_REPLY_TO ? { email: env.EMAIL_REPLY_TO } : undefined,
+        subject: message.subject,
+        textContent: message.text,
+        htmlContent: message.html,
+      }),
+      signal: AbortSignal.timeout(8000),
+    });
+    if (!response.ok)
+      throw new Error("Brevo send failed with status " + response.status);
+    return;
+  }
   if (env.EMAIL_PROVIDER === "resend") {
     const response = await fetch("https://api.resend.com/emails", {
       method: "POST",
@@ -36,6 +60,7 @@ export async function sendEmail(message: EmailMessage) {
 }
 
 export async function emailHealth() {
+  if (env.EMAIL_PROVIDER === "brevo") return Boolean(env.BREVO_API_KEY);
   if (env.EMAIL_PROVIDER === "resend") return Boolean(env.RESEND_API_KEY);
   return true;
 }

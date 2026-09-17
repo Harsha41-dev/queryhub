@@ -14,6 +14,20 @@ const required = [
   "READINESS_TOKEN",
 ];
 
+if (process.env.EMAIL_PROVIDER === "brevo") {
+  required.push("BREVO_API_KEY");
+  const { z } = await import("zod");
+  for (const address of [process.env.EMAIL_FROM, process.env.EMAIL_REPLY_TO]) {
+    if (
+      address &&
+      (!z.email().safeParse(address).success ||
+        address.toLowerCase().endsWith(".invalid"))
+    )
+      throw new Error(
+        "Use plain email addresses for Brevo and verify the sender",
+      );
+  }
+}
 const missing = required.filter((name) => !process.env[name]?.trim());
 const errors = missing.map((name) => `${name} is required`);
 const appEnvironment = process.env.APP_ENV ?? "development";
@@ -39,12 +53,22 @@ if (appEnvironment === "production") {
       "NEXTAUTH_URL must use HTTPS",
     ],
     [
-      process.env.RATE_LIMIT_PROVIDER === "upstash",
-      "RATE_LIMIT_PROVIDER must be upstash",
+      process.env.RATE_LIMIT_PROVIDER === "upstash" ||
+        process.env.RATE_LIMIT_PROVIDER === "postgres",
+      "RATE_LIMIT_PROVIDER must be upstash or postgres",
     ],
     [process.env.TRUST_PROXY === "true", "TRUST_PROXY must be true"],
-    [process.env.EMAIL_PROVIDER === "resend", "EMAIL_PROVIDER must be resend"],
-    [process.env.STORAGE_PROVIDER === "s3", "STORAGE_PROVIDER must be s3"],
+    [
+      process.env.EMAIL_PROVIDER === "brevo" ||
+        process.env.EMAIL_PROVIDER === "resend" ||
+        process.env.EMAIL_PROVIDER === "disabled",
+      "EMAIL_PROVIDER must be brevo, resend or disabled",
+    ],
+    [
+      process.env.STORAGE_PROVIDER === "s3" ||
+        process.env.STORAGE_PROVIDER === "postgres",
+      "STORAGE_PROVIDER must be s3 or postgres",
+    ],
   ];
   for (const [valid, message] of productionRequirements) {
     if (!valid) errors.push(String(message));
@@ -59,6 +83,15 @@ if (appEnvironment === "production") {
     "S3_SECRET_ACCESS_KEY",
     "S3_PUBLIC_BASE_URL",
   ]) {
+    if (
+      name.startsWith("UPSTASH_") &&
+      process.env.RATE_LIMIT_PROVIDER !== "upstash"
+    )
+      continue;
+    if (name.startsWith("S3_") && process.env.STORAGE_PROVIDER !== "s3")
+      continue;
+    if (name === "RESEND_API_KEY" && process.env.EMAIL_PROVIDER !== "resend")
+      continue;
     if (!process.env[name]?.trim())
       errors.push(`${name} is required in production`);
   }

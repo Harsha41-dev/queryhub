@@ -1,5 +1,7 @@
 "use client";
 
+import { SpaceFieldHint, validSpaceText } from "./space-field-hint";
+
 import { useState } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
@@ -294,7 +296,7 @@ function CreateSpaceDialog({
         role="dialog"
         aria-modal="true"
         aria-labelledby="create-space-title"
-        className="w-full max-w-lg rounded-2xl border bg-card p-6 shadow-2xl"
+        className="max-h-[calc(100dvh-2rem)] overflow-y-auto w-full max-w-lg rounded-2xl border bg-card p-6 shadow-2xl"
       >
         <div className="flex items-center gap-3">
           <h2 id="create-space-title" className="text-lg font-bold">
@@ -313,19 +315,25 @@ function CreateSpaceDialog({
             Name
             <Input
               className="mt-1.5"
+              aria-label="Name"
+              aria-describedby="space-name-hint"
               value={name}
               onChange={(event) => setName(event.target.value)}
               placeholder="AI Builders"
             />
+            <SpaceFieldHint field="name" value={name} />
           </label>
           <label className="block text-sm font-semibold">
             Description
             <Textarea
               className="mt-1.5"
+              aria-label="Description"
+              aria-describedby="space-description-hint"
               value={description}
               onChange={(event) => setDescription(event.target.value)}
               placeholder="A focused place for practical questions and thoughtful answers."
             />
+            <SpaceFieldHint field="description" value={description} />
           </label>
           <div>
             <p className="text-sm font-semibold">Color</p>
@@ -352,9 +360,7 @@ function CreateSpaceDialog({
           </Button>
           <Button
             onClick={create}
-            disabled={
-              saving || name.trim().length < 3 || description.length < 20
-            }
+            disabled={saving || !validSpaceText(name, description)}
           >
             Create Space
           </Button>

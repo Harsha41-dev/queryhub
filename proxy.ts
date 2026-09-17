@@ -10,7 +10,7 @@ const protectedPrefixes = [
   "/home",
   "/following",
   "/answer",
-  "/bookmarks",
+  // /bookmarks checks the session before loading data and renders its own signed-out view.
   "/notifications",
   "/settings",
   "/admin",

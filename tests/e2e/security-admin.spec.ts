@@ -204,7 +204,16 @@ test.describe
     const unread = page.getByText(/\d+ unread/).first();
     await expect(unread).toBeVisible();
     const markAll = page.getByRole("button", { name: "Mark all read" });
-    if (await markAll.isEnabled()) await markAll.click();
+    if (await markAll.isEnabled()) {
+      // The counter updates optimistically. Wait for persistence before reloading.
+      const saved = page.waitForResponse(
+        (response) =>
+          response.url().endsWith("/api/notifications/read") &&
+          response.request().method() === "PATCH",
+      );
+      await markAll.click();
+      expect((await saved).ok()).toBe(true);
+    }
     await expect(page.getByText("0 unread").first()).toBeVisible();
     await page.reload();
     await expect(page.getByText("0 unread").first()).toBeVisible();

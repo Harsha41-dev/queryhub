@@ -1,5 +1,7 @@
 "use client";
 
+import { SpaceFieldHint, validSpaceText } from "./space-field-hint";
+
 import { useState } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
@@ -15,6 +17,7 @@ import {
   Users,
 } from "lucide-react";
 import { toast } from "sonner";
+import { QuestionDialog } from "@/components/question/question-dialog";
 import { FeedCard } from "@/components/feed/feed-card";
 import { Avatar } from "@/components/ui/avatar";
 import { Badge } from "@/components/ui/badge";
@@ -38,6 +41,7 @@ export function SpaceView({
   publicMode?: boolean;
 }) {
   const router = useRouter();
+  const [asking, setAsking] = useState(false);
   const [space, setSpace] = useState(initialView.space);
   const [questions, setQuestions] = useState(initialView.questions);
   const [pending, setPending] = useState(initialView.pending);
@@ -107,45 +111,65 @@ export function SpaceView({
     setSpace((current) => ({ ...current, joined: result.data!.joined }));
   }
 
-  async function submitQuestion() {
+  async function submitQuestion(
+    questionId = selectedQuestionId,
+    newlyPublished = false,
+  ) {
     if (publicMode) {
       requireSignedIn();
       return;
     }
-    if (!selectedQuestionId || !canSubmit) return;
-    const response = await fetch(`/api/spaces/${space.id}/questions`, {
-      method: "POST",
-      headers: { "content-type": "application/json" },
-      body: JSON.stringify({ questionId: selectedQuestionId }),
-    });
-    const result = (await response.json()) as {
-      ok: boolean;
-      data?: { status: "SUBMITTED" | "APPROVED" | "REJECTED" };
-      error?: { message: string };
-    };
-    if (!response.ok || !result.ok || !result.data) {
-      toast.error(result.error?.message ?? "Question could not be submitted");
-      return;
+    if (!questionId || !canSubmit) return;
+    try {
+      const response = await fetch(`/api/spaces/${space.id}/questions`, {
+        method: "POST",
+        headers: { "content-type": "application/json" },
+        body: JSON.stringify({ questionId }),
+      });
+      const result = (await response.json()) as {
+        ok: boolean;
+        data?: { status: "SUBMITTED" | "APPROVED" | "REJECTED" };
+        error?: { message: string };
+      };
+      if (!response.ok || !result.ok || !result.data) {
+        throw new Error(
+          result.error?.message ?? "Question could not be submitted",
+        );
+      }
+      if (!newlyPublished) {
+        const submitted = myQuestions.find(
+          (question) => question.id === selectedQuestionId,
+        );
+        if (submitted && result.data.status === "APPROVED") {
+          setQuestions((current) => [submitted, ...current]);
+          setSpace((current) => ({
+            ...current,
+            questions: current.questions + 1,
+          }));
+        }
+        setMyQuestions((current) =>
+          current.filter((question) => question.id !== selectedQuestionId),
+        );
+        setSelectedQuestionId(
+          myQuestions.find((item) => item.id !== questionId)?.id ?? "",
+        );
+      }
+      toast.success(
+        result.data.status === "APPROVED"
+          ? "Question added to Space"
+          : "Question sent for review",
+      );
+    } catch (error) {
+      toast.error(
+        newlyPublished
+          ? "Your question is public, but Space submission was not confirmed. Check the list before retrying."
+          : error instanceof Error
+            ? error.message
+            : "Could not submit the question.",
+      );
+    } finally {
+      if (newlyPublished) router.refresh();
     }
-    const submitted = myQuestions.find(
-      (question) => question.id === selectedQuestionId,
-    );
-    if (submitted && result.data.status === "APPROVED") {
-      setQuestions((current) => [submitted, ...current]);
-      setSpace((current) => ({
-        ...current,
-        questions: current.questions + 1,
-      }));
-    }
-    setMyQuestions((current) =>
-      current.filter((question) => question.id !== selectedQuestionId),
-    );
-    setSelectedQuestionId("");
-    toast.success(
-      result.data.status === "APPROVED"
-        ? "Question added to Space"
-        : "Question sent for review",
-    );
   }
 
   async function moderate(
@@ -368,6 +392,8 @@ export function SpaceView({
               Name
               <Input
                 className="mt-1.5"
+                aria-label="Name"
+                aria-describedby="space-name-hint"
                 value={settings.name}
                 onChange={(event) =>
                   setSettings((current) => ({
@@ -376,6 +402,7 @@ export function SpaceView({
                   }))
                 }
               />
+              <SpaceFieldHint field="name" value={settings.name} />
             </label>
             <div>
               <p className="text-sm font-semibold">Color</p>
@@ -405,6 +432,8 @@ export function SpaceView({
               Description
               <Textarea
                 className="mt-1.5 min-h-24"
+                aria-label="Description"
+                aria-describedby="space-description-hint"
                 value={settings.description}
                 onChange={(event) =>
                   setSettings((current) => ({
@@ -412,6 +441,10 @@ export function SpaceView({
                     description: event.target.value,
                   }))
                 }
+              />
+              <SpaceFieldHint
+                field="description"
+                value={settings.description}
               />
             </label>
             <label className="block text-sm font-semibold lg:col-span-2">
@@ -456,8 +489,7 @@ export function SpaceView({
               onClick={saveSettings}
               disabled={
                 savingSettings ||
-                settings.name.trim().length < 3 ||
-                settings.description.trim().length < 20
+                !validSpaceText(settings.name, settings.description)
               }
             >
               <Save className="size-4" />
@@ -468,7 +500,26 @@ export function SpaceView({
       )}
 
       <section className="border-y bg-card p-4 sm:rounded-xl sm:border">
-        <h2 className="text-sm font-bold">Submit a question</h2>
+        <div className="flex flex-wrap items-center justify-between gap-3">
+          <h2 className="text-sm font-bold">Submit a question</h2>
+          {canSubmit && (
+            <Button onClick={() => setAsking(true)}>
+              <Plus className="size-4" />
+              Ask in this Space
+            </Button>
+          )}
+        </div>
+        {canSubmit && asking && (
+          <QuestionDialog
+            open
+            onClose={() => setAsking(false)}
+            destination={{
+              id: space.id,
+              name: space.name,
+              onPublished: (id) => submitQuestion(id, true),
+            }}
+          />
+        )}
         {publicMode ? (
           <div className="mt-3 flex flex-wrap items-center gap-3">
             <p className="text-sm text-muted-foreground">
@@ -490,13 +541,17 @@ export function SpaceView({
                 </option>
               ))}
             </select>
-            <Button onClick={submitQuestion} disabled={!selectedQuestionId}>
+            <Button
+              onClick={() => void submitQuestion()}
+              disabled={!selectedQuestionId}
+            >
               Submit
             </Button>
           </div>
         ) : canSubmit ? (
           <p className="mt-2 text-sm text-muted-foreground">
-            Ask a question first, then submit it to this Space.
+            Ask a new question here, or submit one you’ve already published when
+            available.
           </p>
         ) : (
           <p className="mt-2 text-sm text-muted-foreground">

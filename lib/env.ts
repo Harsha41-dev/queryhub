@@ -45,17 +45,22 @@ const envSchema = z
     GOOGLE_CLIENT_ID: optionalString,
     GOOGLE_CLIENT_SECRET: optionalString,
 
-    EMAIL_PROVIDER: z.enum(["log", "resend"]).default("log"),
+    EMAIL_PROVIDER: z
+      .enum(["log", "resend", "brevo", "disabled"])
+      .default("log"),
     EMAIL_FROM: z.string().min(3),
     EMAIL_REPLY_TO: optionalString,
+    BREVO_API_KEY: optionalString,
     RESEND_API_KEY: optionalString,
 
-    RATE_LIMIT_PROVIDER: z.enum(["memory", "upstash"]).default("memory"),
+    RATE_LIMIT_PROVIDER: z
+      .enum(["memory", "upstash", "postgres"])
+      .default("memory"),
     UPSTASH_REDIS_REST_URL: optionalUrl,
     UPSTASH_REDIS_REST_TOKEN: optionalString,
     TRUST_PROXY: booleanString(false),
 
-    STORAGE_PROVIDER: z.enum(["local", "s3"]).default("local"),
+    STORAGE_PROVIDER: z.enum(["local", "s3", "postgres"]).default("local"),
     MAX_UPLOAD_BYTES: z.coerce
       .number()
       .int()
@@ -102,6 +107,27 @@ const envSchema = z
           "GOOGLE_CLIENT_ID and GOOGLE_CLIENT_SECRET must be configured together",
         path: ["GOOGLE_CLIENT_ID"],
       });
+    }
+    if (value.EMAIL_PROVIDER === "brevo") {
+      if (!value.BREVO_API_KEY)
+        context.addIssue({
+          code: "custom",
+          message: "BREVO_API_KEY is required for Brevo",
+          path: ["BREVO_API_KEY"],
+        });
+      for (const field of ["EMAIL_FROM", "EMAIL_REPLY_TO"] as const) {
+        const address = value[field];
+        if (
+          address &&
+          (!z.email().safeParse(address).success ||
+            address.toLowerCase().endsWith(".invalid"))
+        )
+          context.addIssue({
+            code: "custom",
+            message: "Use a plain email address for Brevo",
+            path: [field],
+          });
+      }
     }
     if (value.EMAIL_PROVIDER === "resend" && !value.RESEND_API_KEY) {
       context.addIssue({
@@ -201,7 +227,8 @@ const envSchema = z
           "Use a generated production NEXTAUTH_SECRET",
         ],
         [
-          value.RATE_LIMIT_PROVIDER === "upstash",
+          value.RATE_LIMIT_PROVIDER === "upstash" ||
+            value.RATE_LIMIT_PROVIDER === "postgres",
           "RATE_LIMIT_PROVIDER",
           "Production must use distributed rate limiting",
         ],
@@ -211,14 +238,17 @@ const envSchema = z
           "Production must trust forwarding headers behind the deployment proxy",
         ],
         [
-          value.EMAIL_PROVIDER === "resend",
+          value.EMAIL_PROVIDER === "brevo" ||
+            value.EMAIL_PROVIDER === "resend" ||
+            value.EMAIL_PROVIDER === "disabled",
           "EMAIL_PROVIDER",
-          "Production must use the transactional email provider",
+          "Select Brevo, Resend or disable email",
         ],
         [
-          value.STORAGE_PROVIDER === "s3",
+          value.STORAGE_PROVIDER === "s3" ||
+            value.STORAGE_PROVIDER === "postgres",
           "STORAGE_PROVIDER",
-          "Production must use S3-compatible storage",
+          "Select S3 or Postgres storage",
         ],
         [
           value.READINESS_TOKEN.length >= 32 &&
@@ -251,6 +281,7 @@ export const env = envSchema.parse({
   EMAIL_PROVIDER: process.env.EMAIL_PROVIDER,
   EMAIL_FROM: process.env.EMAIL_FROM,
   EMAIL_REPLY_TO: process.env.EMAIL_REPLY_TO,
+  BREVO_API_KEY: process.env.BREVO_API_KEY,
   RESEND_API_KEY: process.env.RESEND_API_KEY,
   RATE_LIMIT_PROVIDER: process.env.RATE_LIMIT_PROVIDER,
   UPSTASH_REDIS_REST_URL: process.env.UPSTASH_REDIS_REST_URL,

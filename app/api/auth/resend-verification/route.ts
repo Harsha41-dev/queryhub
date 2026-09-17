@@ -1,3 +1,4 @@
+import { env } from "@/lib/env";
 import { NextResponse } from "next/server";
 import { issueEmailVerification } from "@/lib/email/tokens";
 import { actionError, actionSuccess } from "@/lib/errors";
@@ -6,6 +7,11 @@ import { checkRateLimit, rateLimitResponse } from "@/lib/rate-limit";
 import { getActiveSession } from "@/lib/session";
 
 export async function POST(request: Request) {
+  if (env.EMAIL_PROVIDER === "disabled")
+    return NextResponse.json(
+      actionError("EMAIL_DISABLED", "Email delivery is disabled on this site."),
+      { status: 503 },
+    );
   const session = await getActiveSession();
   if (!session?.user)
     return NextResponse.json(actionError("UNAUTHORIZED", "Sign in first."), {

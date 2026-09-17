@@ -57,7 +57,11 @@ export function LeftSidebar({
       <Logo className="px-2" />
       <nav className="mt-8 space-y-1" aria-label="Primary navigation">
         {links.map(({ href, label, icon: Icon }) => {
-          const target = publicMode && href !== "/home" ? "/login" : href;
+          // Bookmarks handles signed-out visitors and preserves the return destination.
+          const target =
+            publicMode && href !== "/home" && href !== "/bookmarks"
+              ? "/login"
+              : href;
           const active =
             pathname === href || (href === "/home" && pathname === "/");
           return (

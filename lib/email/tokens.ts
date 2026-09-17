@@ -23,6 +23,8 @@ export function tokenHash(token: string) {
   return createHash("sha256").update(token).digest("hex");
 }
 
+export { genericTokenError as invalidResetToken };
+
 function newToken() {
   return randomBytes(32).toString("base64url");
 }
@@ -48,6 +50,7 @@ function applicationUrl(path: string, token: string) {
 }
 
 export async function issueEmailVerification(userId: string) {
+  if (env.EMAIL_PROVIDER === "disabled") return;
   const user = await prisma.user.findFirst({
     where: { id: userId, deletedAt: null, emailVerified: null },
     select: { id: true, email: true, name: true },

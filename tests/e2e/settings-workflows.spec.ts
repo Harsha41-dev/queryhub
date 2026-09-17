@@ -42,7 +42,7 @@ test("persists profile, privacy, notification, theme, account, and deletion sett
     .locator('input[name="website"]')
     .first()
     .fill("https://example.com/audit");
-  await page.locator('input[type="file"]').setInputFiles({
+  await page.getByRole("button", { name: "Upload image" }).setInputFiles({
     name: "avatar.png",
     mimeType: "image/png",
     buffer: Buffer.from(
@@ -97,9 +97,15 @@ test("persists profile, privacy, notification, theme, account, and deletion sett
   expect(userBeforeAccountChange.image).toContain("/api/uploads/avatars/");
 
   await page.goto("/settings/account");
-  await page.getByLabel("Email address").fill(changedEmail);
-  await page.getByLabel("Current password").fill("Workflow123");
-  await page.getByLabel("New password").fill("Workflow456");
+  await page.getByRole("textbox", { name: "Email address" }).fill(changedEmail);
+  await page
+    .getByLabel("Current password")
+    .filter({ visible: true })
+    .fill("Workflow123");
+  await page
+    .getByLabel("New password")
+    .filter({ visible: true })
+    .fill("Workflow456");
   await page.getByRole("button", { name: "Update account" }).click();
   await expect(page.getByText("Account updated")).toBeVisible();
   await page.getByRole("button", { name: "Log out" }).last().click();
@@ -119,9 +125,13 @@ test("persists profile, privacy, notification, theme, account, and deletion sett
   await login(page, originalEmail, "Workflow456");
   await page.goto("/settings/account");
   await page.getByRole("button", { name: "Delete account" }).click();
-  await page.getByPlaceholder("DELETE").fill("DELETE");
+  await page
+    .getByPlaceholder("DELETE")
+    .filter({ visible: true })
+    .fill("DELETE");
   await page
     .getByLabel("Current password for account deletion")
+    .filter({ visible: true })
     .fill("Workflow456");
   await page
     .getByRole("alertdialog")

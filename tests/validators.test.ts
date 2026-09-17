@@ -12,6 +12,7 @@ import {
   questionMergeSchema,
   pushSubscriptionSchema,
   questionSchema,
+  questionUpdateSchema,
   registerSchema,
   reportSchema,
   spaceMemberSchema,
@@ -222,4 +223,10 @@ describe("input validation", () => {
         .success,
     ).toBe(false);
   });
+});
+
+it("preserves the description on title-only updates and rejects empty patches", () => {
+  const change = { title: "What changed in this release?" };
+  expect(questionUpdateSchema.parse(change)).toEqual(change);
+  expect(questionUpdateSchema.safeParse({}).success).toBe(false);
 });

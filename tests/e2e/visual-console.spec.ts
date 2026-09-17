@@ -4,6 +4,7 @@ import { login } from "./helpers";
 test("production pages have security headers and no console, hydration, or server errors", async ({
   page,
 }) => {
+  // Finish session requests before the next full navigation can cancel them.
   const errors: string[] = [];
   page.on("console", (message) => {
     if (message.type() === "error") errors.push(`console: ${message.text()}`);
@@ -32,7 +33,7 @@ test("production pages have security headers and no console, hydration, or serve
     "/search?q=software&sort=newest",
     "/question/why-do-database-migrations-fail-in-production-even-when-they-passed-in-staging",
   ]) {
-    await page.goto(path);
+    await page.goto(path, { waitUntil: "networkidle" });
     await expect(page.locator("body")).toBeVisible();
   }
 
@@ -48,7 +49,7 @@ test("production pages have security headers and no console, hydration, or serve
     "/topic/software-engineering",
     "/profile/mayachen",
   ]) {
-    await page.goto(path);
+    await page.goto(path, { waitUntil: "networkidle" });
     await expect(page.locator("body")).toBeVisible();
   }
 

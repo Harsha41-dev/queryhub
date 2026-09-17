@@ -14,11 +14,15 @@ export async function login(
 }
 
 export async function finishOnboardingIfNeeded(page: Page) {
-  await expect(page).toHaveURL(/\/(home|onboarding)/, { timeout: 10_000 });
-  if (!page.url().includes("/onboarding")) return;
-
-  await page.getByRole("button", { name: "Skip" }).click();
-  await expect(page).toHaveURL(/\/home/, { timeout: 10_000 });
+  // /home can redirect to onboarding after the initial navigation.
+  const skip = page.getByRole("button", { name: "Skip", exact: true });
+  const composer = page.getByRole("button", {
+    name: "What do you want to know?",
+  });
+  await expect(skip.or(composer).first()).toBeVisible({ timeout: 15_000 });
+  if (await skip.isVisible()) await skip.click();
+  await expect(composer.first()).toBeVisible({ timeout: 15_000 });
+  await expect(page).toHaveURL(/\/home/);
 }
 
 export async function logout(page: Page) {

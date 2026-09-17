@@ -8,7 +8,7 @@ import { logger } from "@/lib/logger";
 
 // fixed-window rate limiting
 // local/dev: store counts in memory
-// production: use Upstash Redis REST API
+// production: use Postgres or Upstash Redis
 
 type Entry = { count: number; resetAt: number };
 
@@ -115,6 +115,28 @@ export async function checkRateLimit(
 ) {
   const hashed = hashKey(key);
   try {
+    if (env.RATE_LIMIT_PROVIDER === "postgres") {
+      const { prisma } = await import("@/lib/prisma");
+      // One atomic update prevents concurrent serverless requests from losing hits.
+      const [bucket] = await prisma.$queryRaw<
+        Array<{ hits: number; expiresAt: Date }>
+      >`
+ INSERT INTO "RateBucket" ("key","expiresAt") VALUES (${hashed}, NOW()+${windowMs}::double precision * INTERVAL '1 millisecond')
+ ON CONFLICT ("key") DO UPDATE SET
+ "hits"=CASE WHEN "RateBucket"."expiresAt"<=NOW() THEN 1 ELSE "RateBucket"."hits"+1 END,
+ "expiresAt"=CASE WHEN "RateBucket"."expiresAt"<=NOW() THEN EXCLUDED."expiresAt" ELSE "RateBucket"."expiresAt" END
+ RETURNING "hits","expiresAt"`;
+      if (Math.random() < 0.01)
+        await prisma.rateBucket.deleteMany({
+          where: { expiresAt: { lte: new Date() } },
+        });
+      return {
+        allowed: bucket.hits <= limit,
+        limit,
+        remaining: Math.max(0, limit - bucket.hits),
+        resetAt: bucket.expiresAt.getTime(),
+      };
+    }
     if (env.RATE_LIMIT_PROVIDER === "upstash")
       return await upstashConsume(hashed, limit, windowMs);
     return memoryConsume(hashed, limit, windowMs);
@@ -138,6 +160,11 @@ export async function clearRateLimit(key: string, windowMs = 60_000) {
   try {
     if (env.RATE_LIMIT_PROVIDER === "upstash") {
       await upstashCommands([["DEL", upstashBucketKey(hashed, windowMs)]]);
+      return;
+    }
+    if (env.RATE_LIMIT_PROVIDER === "postgres") {
+      const { prisma } = await import("@/lib/prisma");
+      await prisma.rateBucket.deleteMany({ where: { key: hashed } });
       return;
     }
     memoryClear(hashed);
@@ -186,6 +213,11 @@ export function rateLimitResponse(result: RateLimitResult) {
 }
 
 export async function rateLimitHealth() {
+  if (env.RATE_LIMIT_PROVIDER === "postgres") {
+    const { prisma } = await import("@/lib/prisma");
+    await prisma.rateBucket.findFirst({ select: { key: true } });
+    return true;
+  }
   if (env.RATE_LIMIT_PROVIDER !== "upstash") return true;
   try {
     const result = await upstashCommands([["PING"]]);

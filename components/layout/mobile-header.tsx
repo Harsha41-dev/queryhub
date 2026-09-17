@@ -4,7 +4,7 @@
 
 import Link from "next/link";
 import { useSession } from "next-auth/react";
-import { Bell, Plus, Search } from "lucide-react";
+import { Bell, Bookmark, Plus, Search } from "lucide-react";
 import { Logo } from "@/components/logo";
 import { Avatar } from "@/components/ui/avatar";
 
@@ -31,6 +31,13 @@ export function MobileHeader({
         className="ml-1 flex h-9 flex-1 items-center gap-2 rounded-full bg-muted px-3 text-sm text-muted-foreground"
       >
         <Search className="size-4" /> Search
+      </Link>
+      <Link
+        href="/bookmarks"
+        aria-label="Bookmarks"
+        className="grid size-9 shrink-0 place-items-center rounded-full hover:bg-muted"
+      >
+        <Bookmark className="size-5" />
       </Link>
       {publicMode ? (
         <Link href="/login" className="text-sm font-semibold text-primary">

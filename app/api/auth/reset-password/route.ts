@@ -1,6 +1,6 @@
 import { NextResponse } from "next/server";
-import { z } from "zod";
-import { consumePasswordReset } from "@/lib/email/tokens";
+
+import { consumePasswordReset, invalidResetToken } from "@/lib/email/tokens";
 import { actionError, actionSuccess } from "@/lib/errors";
 import {
   checkRateLimit,
@@ -8,18 +8,7 @@ import {
   rateLimitResponse,
 } from "@/lib/rate-limit";
 import { parseJson } from "@/lib/request";
-import { passwordSchema } from "@/lib/validators";
-
-const schema = z
-  .object({
-    token: z.string().min(32).max(200),
-    password: passwordSchema,
-    confirmPassword: z.string(),
-  })
-  .refine((value) => value.password === value.confirmPassword, {
-    path: ["confirmPassword"],
-    message: "Passwords do not match",
-  });
+import { resetPasswordSchema } from "@/lib/validators";
 
 export async function POST(request: Request) {
   const limit = await checkRateLimit(
@@ -28,20 +17,35 @@ export async function POST(request: Request) {
     15 * 60_000,
   );
   if (!limit.allowed) return rateLimitResponse(limit);
-  const parsed = schema.safeParse(await parseJson(request));
-  if (!parsed.success)
+  const parsed = resetPasswordSchema.safeParse(await parseJson(request));
+  if (!parsed.success) {
+    // Invalid links and field errors need different recovery steps.
+    const fields = parsed.error.flatten().fieldErrors;
+    if (fields.token)
+      return NextResponse.json(
+        actionError(
+          "INVALID_TOKEN",
+          "This reset link is incomplete. Request a new one.",
+        ),
+        { status: 400 },
+      );
     return NextResponse.json(
-      actionError(
-        "VALIDATION_ERROR",
-        "Check the password fields.",
-        parsed.error.flatten().fieldErrors,
-      ),
+      actionError("VALIDATION_ERROR", parsed.error.issues[0].message, fields),
       { status: 400 },
     );
+  }
   try {
     await consumePasswordReset(parsed.data.token, parsed.data.password);
     return NextResponse.json(actionSuccess({ reset: true }));
-  } catch {
+  } catch (error) {
+    if (error !== invalidResetToken)
+      return NextResponse.json(
+        actionError(
+          "RESET_FAILED",
+          "Could not update your password. Please try again shortly.",
+        ),
+        { status: 503 },
+      );
     return NextResponse.json(
       actionError(
         "INVALID_TOKEN",

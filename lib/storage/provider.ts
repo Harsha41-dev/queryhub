@@ -40,7 +40,7 @@ function s3Client() {
   });
 }
 
-// save an image either to a local folder or S3/R2.
+// save an image to Postgres, local disk or S3/R2.
 async function putImage(
   data: Buffer,
   folder: StorageFolder,
@@ -63,9 +63,17 @@ async function putImage(
     };
   }
 
-  const target = safeLocalPath(key);
-  await mkdir(path.dirname(target), { recursive: true });
-  await writeFile(target, data, { flag: "wx" });
+  if (env.STORAGE_PROVIDER === "postgres") {
+    const { prisma } = await import("@/lib/prisma");
+    await prisma.storedImage.create({
+      data: { key, data: new Uint8Array(data) },
+      select: { key: true },
+    });
+  } else {
+    const target = safeLocalPath(key);
+    await mkdir(path.dirname(target), { recursive: true });
+    await writeFile(target, data, { flag: "wx" });
+  }
   return {
     key,
     url: `${env.APP_URL.replace(/\/$/, "")}/api/uploads/${key}`,
@@ -96,7 +104,14 @@ export async function deleteByUrl(url: string) {
   const prefix = `${env.APP_URL.replace(/\/$/, "")}/api/uploads/`;
   if (!url.startsWith(prefix)) return;
   try {
-    await unlink(safeLocalPath(url.slice(prefix.length)));
+    const key = url.slice(prefix.length);
+    const target = safeLocalPath(key);
+    if (env.STORAGE_PROVIDER === "postgres") {
+      const { prisma } = await import("@/lib/prisma");
+      await prisma.storedImage.deleteMany({ where: { key } });
+      return;
+    }
+    await unlink(target);
   } catch (error) {
     if ((error as NodeJS.ErrnoException).code !== "ENOENT") throw error;
   }
@@ -113,6 +128,11 @@ export async function storageHealth() {
   }
 
   try {
+    if (env.STORAGE_PROVIDER === "postgres") {
+      const { prisma } = await import("@/lib/prisma");
+      await prisma.storedImage.findFirst({ select: { key: true } });
+      return true;
+    }
     await mkdir(localRoot(), { recursive: true });
     await access(localRoot());
     return true;
@@ -121,7 +141,16 @@ export async function storageHealth() {
   }
 }
 
-export function readLocalObject(key: string) {
+export async function readLocalObject(key: string) {
+  if (env.STORAGE_PROVIDER === "postgres") {
+    safeLocalPath(key);
+    const { prisma } = await import("@/lib/prisma");
+    const image = await prisma.storedImage.findUniqueOrThrow({
+      where: { key },
+      select: { data: true },
+    });
+    return Buffer.from(image.data);
+  }
   if (env.STORAGE_PROVIDER !== "local")
     throw new Error("Local storage is disabled");
   return readFile(safeLocalPath(key));

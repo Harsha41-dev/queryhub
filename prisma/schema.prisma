@@ -830,3 +830,15 @@ model PushSubscription {
 
   @@index([userId, updatedAt])
 }
+
+model RateBucket {
+  key String @id
+  hits Int @default(1)
+  expiresAt DateTime @db.Timestamptz(6)
+  @@index([expiresAt])
+}
+
+model StoredImage {
+  key String @id
+  data Bytes
+}

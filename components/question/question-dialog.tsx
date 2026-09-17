@@ -3,6 +3,7 @@
 // "Ask a question" modal: write question and pick topics.
 
 import { useEffect, useState } from "react";
+import type { z } from "zod";
 import { useForm, useWatch } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
 import {
@@ -32,12 +33,19 @@ export function QuestionDialog({
   open,
   onClose,
   publicMode,
+  destination,
 }: {
   open: boolean;
   onClose: () => void;
   publicMode?: boolean;
+  destination?: {
+    id: string;
+    name: string;
+    onPublished: (questionId: string) => Promise<void>;
+  };
 }) {
   const router = useRouter();
+  const draftKey = destination ? DRAFT_KEY + "-" + destination.id : DRAFT_KEY;
   const [step, setStep] = useState<1 | 2>(1);
   const [topicSearch, setTopicSearch] = useState("");
   const [submitting, setSubmitting] = useState(false);
@@ -47,7 +55,7 @@ export function QuestionDialog({
     Array<{ id: string; slug: string; title: string; score?: number }>
   >([]);
   const [serverWarnings, setServerWarnings] = useState<string[]>([]);
-  const form = useForm<QuestionInput>({
+  const form = useForm<z.input<typeof questionSchema>, unknown, QuestionInput>({
     resolver: zodResolver(questionSchema),
     defaultValues: { title: "", description: "", topics: [] },
   });
@@ -62,17 +70,17 @@ export function QuestionDialog({
   // restore draft if the user closed the modal earlier
   useEffect(() => {
     if (!open) return;
-    const saved = localStorage.getItem(DRAFT_KEY);
+    const saved = localStorage.getItem(draftKey);
     if (saved) {
       try {
         const parsed = questionSchema.safeParse(JSON.parse(saved));
         if (parsed.success) form.reset(parsed.data);
-        else localStorage.removeItem(DRAFT_KEY);
+        else localStorage.removeItem(draftKey);
       } catch {
-        localStorage.removeItem(DRAFT_KEY);
+        localStorage.removeItem(draftKey);
       }
     }
-  }, [form, open]);
+  }, [form, open, draftKey]);
 
   // load topic chips when the modal opens
   useEffect(() => {
@@ -90,8 +98,8 @@ export function QuestionDialog({
   // keep typing saved so refresh doesn't wipe the draft
   useEffect(() => {
     if (!open) return;
-    localStorage.setItem(DRAFT_KEY, JSON.stringify(draftValues));
-  }, [draftValues, open]);
+    localStorage.setItem(draftKey, JSON.stringify(draftValues));
+  }, [draftValues, open, draftKey]);
 
   // after a short pause, look for similar questions
   useEffect(() => {
@@ -224,14 +232,22 @@ export function QuestionDialog({
       });
       const result = (await response.json()) as {
         ok: boolean;
-        data?: { slug: string };
+        data?: { id: string; slug: string };
         error?: { message: string };
       };
       if (!response.ok || !result.ok || !result.data)
         throw new Error(
           result.error?.message ?? "Could not publish the question",
         );
-      localStorage.removeItem(DRAFT_KEY);
+      localStorage.removeItem(draftKey);
+      if (destination) {
+        // The public question now exists. Retry only the Space submission on failure.
+        await destination.onPublished(result.data.id);
+        form.reset();
+        setStep(1);
+        onClose();
+        return;
+      }
       toast.success("Your question is live", {
         description: "We will notify you when someone answers.",
       });
@@ -275,9 +291,19 @@ export function QuestionDialog({
           )}
           <div>
             <h2 id="question-dialog-title" className="font-bold">
-              {step === 1 ? "Ask the community" : "Add topics"}
+              {step === 1
+                ? destination
+                  ? "Ask in " + destination.name
+                  : "Ask the community"
+                : "Add topics"}
             </h2>
             <p className="text-xs text-muted-foreground">Step {step} of 2</p>
+            {destination && (
+              <p className="mt-1 text-xs text-muted-foreground">
+                This question will be public on QueryHub and submitted to{" "}
+                {destination.name}.
+              </p>
+            )}
           </div>
           <button
             onClick={onClose}
@@ -536,7 +562,9 @@ export function QuestionDialog({
                   ? "Publishing..."
                   : publicMode
                     ? "Sign in to publish"
-                    : "Publish question"}
+                    : destination
+                      ? "Publish and submit"
+                      : "Publish question"}
               </Button>
             )}
           </footer>

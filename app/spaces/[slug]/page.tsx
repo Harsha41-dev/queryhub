@@ -59,7 +59,16 @@ export default async function SpacePage({
   if (!view) notFound();
   return (
     <AppShell rightSidebar={false} publicMode={!session} wide>
-      <SpaceView initialView={view} publicMode={!session} />
+      {/* Refresh local lists when a newly published question enters the feed or retry picker. */}
+      <SpaceView
+        key={[
+          view.space.id,
+          view.questions[0]?.id,
+          view.myQuestions[0]?.id,
+        ].join(":")}
+        initialView={view}
+        publicMode={!session}
+      />
     </AppShell>
   );
 }

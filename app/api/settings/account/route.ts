@@ -1,3 +1,4 @@
+import { env } from "@/lib/env";
 // change email/password or delete account
 
 import { compare, hash } from "bcryptjs";
@@ -81,6 +82,14 @@ export async function PATCH(request: Request) {
       ? parsed.data.email
       : undefined;
   if (emailChanged) {
+    if (env.EMAIL_PROVIDER === "disabled")
+      return NextResponse.json(
+        actionError(
+          "EMAIL_DISABLED",
+          "Email delivery is disabled on this site.",
+        ),
+        { status: 503 },
+      );
     const exists = await prisma.user.findUnique({
       where: { email: emailChanged },
       select: { id: true },

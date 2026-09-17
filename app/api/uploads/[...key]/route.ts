@@ -7,7 +7,7 @@ export async function GET(
   _request: Request,
   { params }: { params: Promise<{ key: string[] }> },
 ) {
-  if (env.STORAGE_PROVIDER !== "local")
+  if (env.STORAGE_PROVIDER === "s3")
     return new NextResponse(null, { status: 404 });
   try {
     const data = await readLocalObject((await params).key.join("/"));

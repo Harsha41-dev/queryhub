@@ -16,8 +16,10 @@ import { safeRedirectPath } from "@/lib/utils";
 
 export function LoginForm({
   googleEnabled = false,
+  recoveryEnabled = true,
 }: {
   googleEnabled?: boolean;
+  recoveryEnabled?: boolean;
 }) {
   const params = useSearchParams();
   const router = useRouter();
@@ -47,6 +49,11 @@ export function LoginForm({
     });
     if (result?.error) {
       setServerError("Email or password is incorrect.");
+      return;
+    }
+    // Fetch the private library with the new cookie instead of reusing the signed-out page.
+    if (params.get("callbackUrl") === "/bookmarks") {
+      window.location.replace("/bookmarks");
       return;
     }
     router.push(result?.url ?? "/home");
@@ -99,12 +106,14 @@ export function LoginForm({
       <div className="block">
         <span className="mb-2 flex items-center justify-between text-sm font-semibold">
           <label htmlFor="login-password">Password</label>
-          <Link
-            href="/forgot-password"
-            className="text-xs font-semibold text-primary hover:underline"
-          >
-            Forgot password?
-          </Link>
+          {recoveryEnabled && (
+            <Link
+              href="/forgot-password"
+              className="text-xs font-semibold text-primary hover:underline"
+            >
+              Forgot password?
+            </Link>
+          )}
         </span>
         <span className="relative block">
           <LockKeyhole className="absolute left-3 top-1/2 size-4 -translate-y-1/2 text-muted-foreground" />

@@ -103,7 +103,7 @@ test.describe.serial("complete content and social mutations", () => {
     expect(answerUpdate.status()).toBe(200);
     await page.reload();
     const escapedPayloads = page.getByText(/<img src=x onerror=/);
-    expect(await escapedPayloads.count()).toBeGreaterThan(0);
+    // The route can still be rendering immediately after reload.
     await expect(escapedPayloads.first()).toBeVisible();
     expect(
       await page.evaluate(() => Reflect.get(window, "__queryHubXss")),

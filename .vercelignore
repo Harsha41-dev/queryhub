@@ -1,0 +1,14 @@
+.git
+.github
+.env*
+.local-uploads
+/uploads
+node_modules
+.next
+coverage
+playwright-report
+test-results
+*.tsbuildinfo
+*.log
+docs
+tests

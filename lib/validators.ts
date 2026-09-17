@@ -7,6 +7,17 @@ export const passwordSchema = z
   .regex(/[a-z]/, "Add a lowercase letter")
   .regex(/[0-9]/, "Add a number");
 
+export const resetPasswordSchema = z
+  .object({
+    token: z.string().min(32).max(200),
+    password: passwordSchema,
+    confirmPassword: z.string(),
+  })
+  .refine((value) => value.password === value.confirmPassword, {
+    path: ["confirmPassword"],
+    message: "Passwords do not match",
+  });
+
 export const loginSchema = z.object({
   email: z.string().trim().email("Enter a valid email address").toLowerCase(),
   password: z.string().min(1, "Password is required"),
@@ -26,7 +37,7 @@ export const registerSchema = z
     password: passwordSchema,
     confirmPassword: z.string(),
     terms: z.literal(true, {
-      errorMap: () => ({ message: "Accept the community terms to continue" }),
+      error: "Accept the community terms to continue",
     }),
   })
   .refine((data) => data.password === data.confirmPassword, {
@@ -55,7 +66,9 @@ export const questionSchema = z.object({
     ),
 });
 
+// Omitted descriptions must survive partial edits.
 export const questionUpdateSchema = questionSchema
+  .extend({ description: questionSchema.shape.description.removeDefault() })
   .partial()
   .refine((data) => Object.keys(data).length > 0, {
     message: "Choose at least one question field to update",
@@ -331,17 +344,9 @@ export const spaceSchema = z.object({
   requireApproval: z.boolean().optional().default(true),
 });
 
-export const spaceUpdateSchema = z.object({
+// Creation and editing share the same trimmed text limits.
+export const spaceUpdateSchema = spaceSchema.extend({
   action: z.literal("UPDATE_SETTINGS"),
-  name: z.string().trim().min(3).max(80),
-  description: z.string().trim().min(20).max(1000),
-  rules: z.string().trim().max(2000).optional().default(""),
-  color: z
-    .string()
-    .trim()
-    .regex(/^#[0-9a-fA-F]{6}$/)
-    .optional()
-    .default("#4f46e5"),
   allowMemberSubmissions: z.boolean(),
   requireApproval: z.boolean(),
 });

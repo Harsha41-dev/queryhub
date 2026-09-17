@@ -106,7 +106,7 @@ Start the production server:
 npm run start
 ```
 
-The start command runs environment validation before starting Next.js.
+The start command validates the environment and launches the standalone server. The build copies static assets and the native image libraries into .next/standalone. Build on the deployment platform so the native libraries match the server. Supply production secrets at runtime and set APP_ENV=production explicitly.
 
 ## Database Backups And Rollbacks
 
