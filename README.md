@@ -14,27 +14,31 @@ This is the For You feed. Each card is a question with a vote control, the autho
 
 Opening a question shows the full thread: the asker, follow and bookmark, the body, and answers sorted with the accepted one first.
 
-<img src="docs/screenshots/question.png" alt="Question thread with accepted answer and composer" width="100%" />
+<img src="docs/screenshots/question.png" alt="Question about a coding portfolio with answers and comments" width="100%" />
 
 I can upvote or downvote, follow the author or a topic, bookmark the thread, and write an answer at the bottom. The question author can mark a best answer. Comments, reports, and markdown sit on the same object.
 
 Asking is a short form on purpose. A specific title, a constraint in the body, and at most a few topics. People answer what they can verify.
 
-<img src="docs/screenshots/ask.png" alt="Ask a question form with title, details, and topics" width="100%" />
+<img src="docs/screenshots/ask.png" alt="Choosing Artificial Intelligence and Education for a question in AI Builders" width="100%" />
 
 ## Search, Spaces, and profile
 
 Search covers questions, people, and topics from one box.
 
-<img src="docs/screenshots/search.png" alt="Search results for questions, people, and topics" width="100%" />
+<img src="docs/screenshots/search.png" alt="Search results for design with highlighted matches and filters" width="100%" />
 
 Spaces are topic rooms with members, posts, and a join state. Owners can require approval before a question is published into the Space.
 
 <img src="docs/screenshots/spaces.png" alt="Spaces list with join state and member counts" width="100%" />
 
+<img src="docs/screenshots/ask-in-space.png" alt="AI Builders with Ask in this Space, a question picker and the member list" width="100%" />
+
+The feed, thread, search and profile screenshots show the live site. The signed-in Space and question editor views use local demo data.
+
 The profile is reputation, answers, follows, and the questions I asked, answered, or saved.
 
-<img src="docs/screenshots/profile.png" alt="Profile with reputation, asked threads, and saved questions" width="100%" />
+<img src="docs/screenshots/profile.png" alt="Sample profile with activity counts, an answer and followed topics" width="100%" />
 
 ## Tech stack
 
