@@ -11,12 +11,10 @@ const push = vi.hoisted(() => vi.fn());
 vi.mock("next/navigation", () => ({ useRouter: () => ({ push }) }));
 
 it("shows the remaining trimmed length and enables creation at 20 characters", async () => {
-  const send = vi
-    .fn()
-    .mockResolvedValue({
-      ok: true,
-      json: async () => ({ ok: true, data: { slug: "ai-builders" } }),
-    });
+  const send = vi.fn().mockResolvedValue({
+    ok: true,
+    json: async () => ({ ok: true, data: { slug: "ai-builders" } }),
+  });
   vi.stubGlobal("fetch", send);
   try {
     render(<SpaceList initialSpaces={[]} />);

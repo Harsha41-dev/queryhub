@@ -112,7 +112,6 @@ const userSeeds = [
   ],
 ] as const;
 
-
 const questionTitles = [
   "What separates AI products people trust from the ones they quickly abandon?",
   "How do experts keep learning when their field changes every month?",
