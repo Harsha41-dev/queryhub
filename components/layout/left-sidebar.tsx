@@ -15,6 +15,7 @@ import {
   LogOut,
   MessageSquareText,
   Plus,
+  Search,
   Settings,
   Users,
 } from "lucide-react";
@@ -27,6 +28,7 @@ import { cn, contrastTextColor } from "@/lib/utils";
 
 const links = [
   { href: "/home", label: "Home", icon: Home },
+  { href: "/search", label: "Search", icon: Search },
   { href: "/following", label: "Following", icon: Users },
   { href: "/spaces", label: "Spaces", icon: Globe2 },
   { href: "/answer", label: "Answer requests", icon: MessageSquareText },
@@ -53,13 +55,13 @@ export function LeftSidebar({
     avatar: session?.user?.image,
   };
   return (
-    <aside className="sticky top-0 hidden h-screen flex-col py-6 md:flex">
+    <aside className="sticky top-0 hidden h-screen flex-col overflow-y-auto py-6 md:flex">
       <Logo className="px-2" />
       <nav className="mt-8 space-y-1" aria-label="Primary navigation">
         {links.map(({ href, label, icon: Icon }) => {
-          // Bookmarks handles signed-out visitors and preserves the return destination.
+          // Public search must stay accessible without a session.
           const target =
-            publicMode && href !== "/home" && href !== "/bookmarks"
+            publicMode && !["/home", "/search", "/bookmarks"].includes(href)
               ? "/login"
               : href;
           const active =
@@ -68,6 +70,7 @@ export function LeftSidebar({
             <Link
               key={href}
               href={target}
+              aria-current={active ? "page" : undefined}
               className={cn(
                 "flex h-11 items-center gap-3 rounded-xl px-3 text-sm text-muted-foreground transition hover:bg-muted hover:text-foreground",
                 active &&

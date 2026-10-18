@@ -2,6 +2,7 @@
 
 // home feed shell: tabs, composer, and "load more"
 
+import { Search } from "lucide-react";
 import { useState } from "react";
 import { FeedCard } from "@/components/feed/feed-card";
 import { FeedComposer } from "@/components/feed/feed-composer";
@@ -34,6 +35,32 @@ export function FeedView({
 
   return (
     <div className="space-y-4">
+      <div className="sticky top-0 z-20 hidden bg-background/95 py-2 backdrop-blur md:block">
+        <form
+          role="search"
+          action="/search"
+          method="get"
+          className="flex items-center gap-3 rounded-full border bg-card py-1.5 pl-5 pr-1.5 shadow-sm focus-within:border-primary focus-within:ring-2 focus-within:ring-primary/15"
+        >
+          <Search
+            aria-hidden="true"
+            className="size-5 shrink-0 text-muted-foreground"
+          />
+          <input
+            type="search"
+            name="q"
+            aria-label="Search QueryHub"
+            placeholder="Search questions, people, or topics"
+            className="h-10 min-w-0 flex-1 bg-transparent text-sm outline-none placeholder:text-muted-foreground"
+          />
+          <button
+            type="submit"
+            className="h-10 rounded-full bg-primary px-5 text-sm font-medium text-primary-foreground hover:bg-primary/90"
+          >
+            Search
+          </button>
+        </form>
+      </div>
       <div>
         <p className="font-mono text-[11px] uppercase tracking-widest text-muted-foreground">
           For you
