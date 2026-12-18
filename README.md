@@ -190,9 +190,11 @@ For a public deploy I configure:
 - Secure `NEXTAUTH_SECRET` and `READINESS_TOKEN`
 - HTTPS `APP_URL` and `NEXTAUTH_URL`
 - `TRUST_PROXY=true` behind a platform proxy
-- Upstash-compatible Redis for production rate limits
+- Shared PostgreSQL rate limits in the current Vercel production deployment (`RATE_LIMIT_PROVIDER=postgres`)
 - Resend (or another provider) for transactional email
 - S3-compatible storage for uploads
+
+Rate limits are enforced on sensitive routes such as authentication, posting, voting, reporting, uploads, search, follows, and settings. The production PostgreSQL provider stores atomic shared counters in the `RateBucket` table, so limits apply across Vercel instances. Upstash Redis is also supported by setting `RATE_LIMIT_PROVIDER=upstash` and providing `UPSTASH_REDIS_REST_URL` and `UPSTASH_REDIS_REST_TOKEN`; it is not required by the current deployment. Local development defaults to in-memory counters.
 
 ```powershell
 npm run db:deploy
@@ -215,6 +217,6 @@ MIT. See [LICENSE](LICENSE).
 
 ## Optional Redis read cache
 
-The sidebar caches popular topics for 60 seconds. The anonymous feed (including the client-side Trending tab) and first-page search cache candidate IDs for 30 and 20 seconds respectively. The app still fetches current records and applies visibility filters. Rate limiting is configured separately.
+The sidebar caches popular topics for 60 seconds. The anonymous feed (including the client-side Trending tab) and first-page search cache candidate IDs for 30 and 20 seconds respectively. The app still fetches current records and applies visibility filters. The Vercel deployment uses this optional cache; rate limiting is configured separately and currently uses shared PostgreSQL counters.
 
-Set `CACHE_REDIS_URL` to the Upstash HTTPS REST endpoint and `CACHE_REDIS_TOKEN` to a server-only token with GET and SET access to `queryhub:*`. Use separate credentials for each app. If the settings are absent or Redis is unavailable, reads fall back to the database.
+Set `CACHE_REDIS_URL` to the Upstash HTTPS REST endpoint and `CACHE_REDIS_TOKEN` to a server-only token with GET and SET access to `queryhub:*`. These cache credentials are separate from the `UPSTASH_REDIS_REST_*` rate-limit credentials. Use separate credentials for each app. If the settings are absent or Redis is unavailable, reads fall back to the database.
