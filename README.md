@@ -212,3 +212,9 @@ More detail: [docs/DEPLOYMENT.md](docs/DEPLOYMENT.md), [docs/OPERATIONS.md](docs
 ## License
 
 MIT. See [LICENSE](LICENSE).
+
+## Optional Redis read cache
+
+The sidebar caches popular topics for 60 seconds. The anonymous feed (including the client-side Trending tab) and first-page search cache candidate IDs for 30 and 20 seconds respectively. The app still fetches current records and applies visibility filters. Rate limiting is configured separately.
+
+Set `CACHE_REDIS_URL` to the Upstash HTTPS REST endpoint and `CACHE_REDIS_TOKEN` to a server-only token with GET and SET access to `queryhub:*`. Use separate credentials for each app. If the settings are absent or Redis is unavailable, reads fall back to the database.

@@ -1,3 +1,4 @@
+import { cached, cacheKey } from "@/lib/read-cache";
 import { NextResponse } from "next/server";
 import { actionSuccess } from "@/lib/errors";
 import { prisma } from "@/lib/prisma";
@@ -40,12 +41,14 @@ export async function GET(request: Request) {
       })
     : [];
   if (topics.length === 0)
-    topics = await prisma.topic.findMany({
-      where: { deletedAt: null },
-      select: topicSelect,
-      orderBy: [{ questionCount: "desc" }, { followerCount: "desc" }],
-      take: 4,
-    });
+    topics = await cached(cacheKey("popular-topics", 4), 60, () =>
+      prisma.topic.findMany({
+        where: { deletedAt: null },
+        select: topicSelect,
+        orderBy: [{ questionCount: "desc" }, { followerCount: "desc" }],
+        take: 4,
+      }),
+    );
 
   const people = await prisma.user.findMany({
     where: {

@@ -1,4 +1,5 @@
 import "server-only";
+import { cacheKey, readCache, writeCache, cacheEnabled } from "./read-cache";
 
 import type { NotificationType, Prisma, Role, VoteValue } from "@prisma/client";
 import { canModerate } from "@/lib/authorization";
@@ -333,12 +334,21 @@ export async function getFeedQuestions(options: {
   const candidateTake = personalized
     ? Math.min(160, Math.max(60, requestedSkip + requestedTake * 5))
     : requestedTake;
+  // Keep permissions and viewer state live. Only the public ranking is shared.
+  const key =
+    cacheEnabled &&
+    (filter === "trending" || filter === "for-you") &&
+    !options.viewerId &&
+    requestedSkip === 0
+      ? cacheKey("public-feed", [filter, requestedTake])
+      : null;
+  const ids = key ? await readCache<string[]>(key) : null;
   const [records, affinities, views] = await Promise.all([
     getFeedRecords({
       viewerId: options.viewerId,
       take: candidateTake,
       skip: personalized ? 0 : requestedSkip,
-      where,
+      where: ids ? { id: { in: ids } } : where,
       orderBy,
     }),
     personalized
@@ -358,6 +368,12 @@ export async function getFeedQuestions(options: {
         })
       : Promise.resolve([]),
   ]);
+  if (key && !ids)
+    await writeCache(
+      key,
+      records.map((item) => item.id),
+      30,
+    );
   const items = records.map(mapFeedQuestion);
   if (personalized) {
     const topicAffinities = new Map(

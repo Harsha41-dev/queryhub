@@ -1,3 +1,4 @@
+import { cacheKey, cacheEnabled, readCache, writeCache } from "./read-cache";
 import "server-only";
 
 import type { Prisma } from "@prisma/client";
@@ -183,6 +184,21 @@ export async function searchAll({
     ],
   });
 
+  // Cache candidate IDs, never profile data or snippets. Recheck visibility on every read.
+  const key =
+    cacheEnabled &&
+    safePage === 1 &&
+    query.trim().length >= 2 &&
+    query.length <= 120
+      ? cacheKey("search", [query, safePageSize, sort, filter, topic, author])
+      : null;
+  type Candidates = {
+    questions: string[];
+    answers: string[];
+    topics: string[];
+    people: string[];
+  };
+  const hit = key ? await readCache<Candidates>(key) : null;
   const [
     questions,
     answers,
@@ -194,7 +210,9 @@ export async function searchAll({
     userCount,
   ] = await prisma.$transaction([
     prisma.question.findMany({
-      where: questionWhere,
+      where: hit
+        ? { AND: [questionWhere, { id: { in: hit.questions } }] }
+        : questionWhere,
       include: {
         author: {
           select: {
@@ -222,7 +240,9 @@ export async function searchAll({
       take: candidateTake,
     }),
     prisma.answer.findMany({
-      where: answerWhere,
+      where: hit
+        ? { AND: [answerWhere, { id: { in: hit.answers } }] }
+        : answerWhere,
       include: {
         author: {
           select: {
@@ -252,7 +272,9 @@ export async function searchAll({
       take: candidateTake,
     }),
     prisma.topic.findMany({
-      where: topicWhere,
+      where: hit
+        ? { AND: [topicWhere, { id: { in: hit.topics } }] }
+        : topicWhere,
       orderBy:
         sort === "views"
           ? [{ questionCount: "desc" }, { followerCount: "desc" }]
@@ -263,7 +285,7 @@ export async function searchAll({
       take: candidateTake,
     }),
     prisma.user.findMany({
-      where: userWhere,
+      where: hit ? { AND: [userWhere, { id: { in: hit.people } }] } : userWhere,
       include: {
         credentials: {
           include: { topic: { select: { name: true } } },
@@ -286,6 +308,19 @@ export async function searchAll({
     prisma.user.count({ where: userWhere }),
   ]);
 
+  if (key && !hit) {
+    const ids = (rows: { id: string }[]) => rows.map((row) => row.id);
+    await writeCache(
+      key,
+      {
+        questions: ids(questions),
+        answers: ids(answers),
+        topics: ids(topics),
+        people: ids(people),
+      },
+      20,
+    );
+  }
   const questionResults = rankResults(
     questions.map((item) => {
       const relevance = textRelevance(query, [
